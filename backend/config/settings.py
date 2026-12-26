@@ -1,20 +1,24 @@
 import os
 from pathlib import Path
 from datetime import timedelta
+from urllib.parse import urlsplit, urlunsplit
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.environ.get("SECRET_KEY", "replace-this-in-production")
-DEBUG = False
+DEBUG = os.environ.get("DEBUG", "False").lower() in ("1", "true", "yes")
 ALLOWED_HOSTS = ["*"]
 
-CORS_ALLOWED_ORIGINS = [
+_cors_env = os.environ.get("CORS_ALLOWED_ORIGINS", "")
+CORS_ALLOWED_ORIGINS = [o.strip() for o in _cors_env.split(",") if o.strip()] or [
     "http://127.0.0.1:5173",
     "http://localhost:5173",
-    "https://your-erp.onrender.com",  # Add Render frontend URL
 ]
 CORS_ALLOW_CREDENTIALS = True
+CSRF_TRUSTED_ORIGINS = [
+    o for o in CORS_ALLOWED_ORIGINS if o.startswith("https://")
+] + ["https://*.onrender.com"]
 
 INSTALLED_APPS = [
     "corsheaders",
@@ -42,6 +46,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -80,6 +85,11 @@ DATABASES = {
 
 if os.environ.get("DATABASE_URL"):
     import dj_database_url
+    # Neon appends ?channel_binding=require which psycopg2 doesn't accept.
+    # Strip all query params so only sslmode=require (added by dj_database_url) remains.
+    _raw = os.environ["DATABASE_URL"]
+    _scheme, _netloc, _path, _, _frag = urlsplit(_raw)
+    os.environ["DATABASE_URL"] = urlunsplit((_scheme, _netloc, _path, "", _frag))
     DATABASES["default"] = dj_database_url.config(conn_max_age=600, ssl_require=True)
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -94,7 +104,13 @@ TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "accounts.User"
 

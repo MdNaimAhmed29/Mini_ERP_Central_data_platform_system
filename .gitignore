@@ -12,6 +12,9 @@ env/
 sqlite3
 db.sqlite3
 
+# Python / Django build artifacts
+backend/staticfiles/
+
 # Frontend
 node_modules/
 dist/
