@@ -40,6 +40,13 @@ cd backend
 python manage.py runserver
 ```
 
+**Option C — Production (gunicorn):**
+
+```powershell
+cd backend
+gunicorn config.wsgi:application
+```
+
 Then open [http://127.0.0.1:8000/api/docs/](http://127.0.0.1:8000/api/docs/) for Swagger UI.
 
 ## 3) App structure
